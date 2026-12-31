@@ -2590,8 +2590,8 @@ a {
 
 @media (min-width: 768px) {
   .brand-logo-header {
-    height: 60px;
-    max-width: 220px;
+    height: 60px !important;
+    max-width: 220px !important;
   }
 }
 
