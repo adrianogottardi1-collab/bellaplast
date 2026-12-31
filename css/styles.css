@@ -2615,10 +2615,10 @@ a {
   line-height: 1.25;
 }
 
-/* Botão flutuante redondo compacto (somente ícone) e ocultável no simulador */
+/* Botão flutuante redondo compacto (somente ícone), acima do selo da Netlify e ocultável no simulador */
 .whatsapp-float {
   right: 14px;
-  bottom: 14px;
+  bottom: 72px;
   width: 46px;
   height: 46px;
   padding: 0;
@@ -2638,7 +2638,7 @@ a {
     width: 52px;
     height: 52px;
     right: 20px;
-    bottom: 20px;
+    bottom: 76px;
   }
 }
 
