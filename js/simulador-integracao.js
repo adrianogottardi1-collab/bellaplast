@@ -54,18 +54,22 @@
 
   function buildWhatsAppUrl(stats) {
     const baseUrl = config.contacts.whatsapp1.url;
+    const tileSummary =
+      stats.empty > 0
+        ? `${stats.painted} de ${stats.total} posições pintadas (${stats.empty} sem cor)`
+        : `${stats.painted} placas`;
     const lines = [
       'Olá, BellaPlast! Montei meu piso no simulador do site e quero pedir orçamento:',
       '',
-      `• Medidas informadas: ${fmtNum(stats.widthM)} m × ${fmtNum(stats.lengthM)} m (${fmtNum(stats.enteredArea)} m²)`,
-      `• Grade: ${stats.cols} col. × ${stats.rows} lin. (${stats.total} posições · placa ${TILE_CM}×${TILE_CM}×${TILE_THICKNESS} cm)`,
-      `• Peças pintadas: ${stats.painted} placas (${fmtNum(stats.paintedArea)} m²)`,
+      `• Medidas informadas: ${fmtNum(stats.widthM)} m × ${fmtNum(stats.lengthM)} m`,
+      `• Área total da grade: ${fmtNum(stats.gridArea)} m² (${stats.cols} col. × ${stats.rows} lin. · placa ${TILE_CM}×${TILE_CM}×${TILE_THICKNESS} cm)`,
+      `• Total de placas: ${tileSummary}`,
     ];
 
     if (stats.breakdown.length > 0) {
       lines.push('', 'Placas por cor:');
       for (const item of stats.breakdown) {
-        lines.push(`- ${item.name}: ${item.count} placa(s) (${fmtNum(item.area)} m²)`);
+        lines.push(`- ${item.name}: ${item.count} placa(s)`);
       }
     }
 
@@ -79,7 +83,9 @@
 
     lines.push('', `• Valor estimado: ${stats.estimatedValueLabel}`);
     if (stats.isRounded) {
-      lines.push('* Grade arredondada para cima em múltiplos de 33 cm.');
+      lines.push(
+        `* Grade ajustada em múltiplos de 33 cm (${fmtNum(stats.gridWidthM)} × ${fmtNum(stats.gridLengthM)} m).`
+      );
     }
     lines.push('', 'Poderia confirmar disponibilidade, valor e frete?');
 
@@ -108,6 +114,8 @@
     rampMode: 'front', // none | front | all
     rampColor: COLOR_BY_SLUG.get('preto')?.numId || 1,
     showCar: false,
+    activePreset: 'garage',
+    presetColor: COLOR_BY_SLUG.get('verde')?.numId || 3,
     selection: new Set(),
     anchorCell: null,
     focusCell: { col: 0, row: 0 },
@@ -380,10 +388,10 @@
               </div>
               <div class="bp-kpi-box">
                 <p id="bp-kpi-area" class="bp-kpi-val">16,34 m²</p>
-                <p class="bp-kpi-lbl">Área informada</p>
+                <p class="bp-kpi-lbl">Área total</p>
               </div>
               <div class="bp-kpi-box">
-                <p id="bp-kpi-price" class="bp-kpi-val">[AJUSTAR]</p>
+                <p id="bp-kpi-price" class="bp-kpi-val bp-kpi-val-text">Valor sob consulta</p>
                 <p class="bp-kpi-lbl">Valor estimado</p>
               </div>
             </div>
@@ -515,6 +523,8 @@
       cols: state.cols,
       rows: state.rows,
       cells: new Uint8Array(state.cells),
+      activePreset: state.activePreset,
+      presetColor: state.presetColor,
     };
   }
 
@@ -535,6 +545,8 @@
     state.cols = snap.cols;
     state.rows = snap.rows;
     state.cells = new Uint8Array(snap.cells);
+    state.activePreset = snap.activePreset ?? null;
+    state.presetColor = snap.presetColor ?? state.activeColor;
     state.selection.clear();
     state.anchorCell = null;
     dom.inputWidth.value = state.widthM.toFixed(2);
@@ -622,48 +634,58 @@
     else delete dom.viewport.dataset.cursor;
   }
 
-  // Modelos Prontos (1 clique)
-  function applyPreset(presetKey) {
-    const next = new Uint8Array(state.cols * state.rows);
+  // Constrói o padrão do modelo pronto respeitando a cor ativa escolhida pelo usuário
+  function buildPresetCells(presetKey, selectedColorId, cols, rows) {
+    const next = new Uint8Array(cols * rows);
     const preto = COLOR_BY_SLUG.get('preto')?.numId || 1;
     const amarelo = COLOR_BY_SLUG.get('amarelo')?.numId || 2;
     const verde = COLOR_BY_SLUG.get('verde')?.numId || 3;
     const cinza = COLOR_BY_SLUG.get('cinza')?.numId || 4;
     const azul = COLOR_BY_SLUG.get('azul')?.numId || 6;
     const vermelho = COLOR_BY_SLUG.get('vermelho')?.numId || 7;
-    const accent = state.activeColor === preto ? verde : state.activeColor;
 
-    for (let r = 0; r < state.rows; r++) {
-      for (let c = 0; c < state.cols; c++) {
-        const idx = cellIndex(c, r);
-        const bd = Math.min(r, c, state.rows - 1 - r, state.cols - 1 - c);
+    const active = selectedColorId || verde;
+    const neutralDark = active === preto ? cinza : preto;
+    const neutralCenter = active === cinza ? preto : cinza;
+    const playfulAccents = [amarelo, azul, vermelho, verde].filter((id) => id !== active);
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const idx = r * cols + c;
+        const bd = Math.min(r, c, rows - 1 - r, cols - 1 - c);
 
         if (presetKey === 'box') {
-          if (bd === 0) next[idx] = preto;
-          else if (bd === 1 && state.cols >= 5 && state.rows >= 5) next[idx] = accent;
-          else next[idx] = cinza;
+          if (bd === 0) next[idx] = neutralDark;
+          else if (bd === 1 && cols >= 5 && rows >= 5) next[idx] = active;
+          else next[idx] = neutralCenter;
         } else if (presetKey === 'garage') {
-          next[idx] = bd === 0 ? accent : preto;
+          next[idx] = bd === 0 ? active : neutralDark;
         } else if (presetKey === 'gym') {
-          next[idx] = (r + c) % 2 === 0 ? verde : preto;
+          next[idx] = (r + c) % 2 === 0 ? active : neutralDark;
         } else if (presetKey === 'play') {
           const isCenterPatch =
-            r >= Math.floor(state.rows * 0.25) &&
-            r < Math.ceil(state.rows * 0.75) &&
-            c >= Math.floor(state.cols * 0.25) &&
-            c < Math.ceil(state.cols * 0.75);
-          if (isCenterPatch && (r + c) % 3 === 0) {
-            const palette = [amarelo, azul, vermelho];
-            next[idx] = palette[(r * 2 + c) % palette.length];
+            r >= Math.floor(rows * 0.25) &&
+            r < Math.ceil(rows * 0.75) &&
+            c >= Math.floor(cols * 0.25) &&
+            c < Math.ceil(cols * 0.75);
+          if (isCenterPatch && (r + c) % 3 === 0 && playfulAccents.length > 0) {
+            next[idx] = playfulAccents[(r * 2 + c) % playfulAccents.length];
           } else {
-            next[idx] = verde;
+            next[idx] = active;
           }
         }
       }
     }
+    return next;
+  }
 
-    state.cells = next;
+  // Modelos Prontos (1 clique)
+  function applyPreset(presetKey) {
+    state.cells = buildPresetCells(presetKey, state.activeColor, state.cols, state.rows);
+    state.activePreset = presetKey;
+    state.presetColor = state.activeColor;
     state.selection.clear();
+
     if (presetKey === 'box' || presetKey === 'garage') {
       state.showCar = true;
       dom.btnCar.setAttribute('aria-pressed', 'true');
@@ -674,7 +696,25 @@
     pushHistory();
     updateUI();
     renderCanvas();
-    setStatus('Modelo pronto aplicado! Você pode ajustar qualquer placa ou desfazer.');
+    const colorName = COLOR_BY_NUM.get(state.activeColor)?.name || '';
+    setStatus(`Modelo aplicado com a cor ativa ${colorName}. Você pode personalizar ou desfazer.`);
+  }
+
+  function getDominantPaintedColor(cells) {
+    const counts = new Map();
+    for (let i = 0; i < cells.length; i++) {
+      const cid = cells[i];
+      if (cid > 0) counts.set(cid, (counts.get(cid) || 0) + 1);
+    }
+    let bestId = 0;
+    let bestCount = 0;
+    for (const [id, count] of counts.entries()) {
+      if (count > bestCount) {
+        bestCount = count;
+        bestId = id;
+      }
+    }
+    return bestId;
   }
 
   function applyDimensions(widthM, lengthM) {
@@ -683,10 +723,22 @@
     const newCols = Math.max(1, Math.ceil(clampedW / TILE_M - 1e-9));
     const newRows = Math.max(1, Math.ceil(clampedL / TILE_M - 1e-9));
 
-    const newCells = new Uint8Array(newCols * newRows);
-    for (let r = 0; r < Math.min(state.rows, newRows); r++) {
-      for (let c = 0; c < Math.min(state.cols, newCols); c++) {
-        newCells[r * newCols + c] = state.cells[r * state.cols + c];
+    let newCells;
+    if (state.activePreset) {
+      // Recalcula o modelo ativo mantendo o desenho proporcional às novas medidas
+      newCells = buildPresetCells(state.activePreset, state.presetColor, newCols, newRows);
+    } else {
+      newCells = new Uint8Array(newCols * newRows);
+      const dominantColor = getDominantPaintedColor(state.cells);
+      for (let r = 0; r < newRows; r++) {
+        for (let c = 0; c < newCols; c++) {
+          if (r < state.rows && c < state.cols) {
+            newCells[r * newCols + c] = state.cells[r * state.cols + c];
+          } else if (dominantColor > 0) {
+            // Preenche automaticamente posições novas seguindo a cor predominante do desenho atual
+            newCells[r * newCols + c] = dominantColor;
+          }
+        }
       }
     }
 
@@ -709,7 +761,7 @@
     fitGridToViewport();
     updateUI();
     renderCanvas();
-    setStatus('Grade atualizada. O desenho existente foi preservado.');
+    setStatus('Grade atualizada e desenho ajustado automaticamente às novas medidas.');
   }
 
   function getLayoutMetrics() {
@@ -1094,6 +1146,7 @@
 
     const tileArea = TILE_M * TILE_M;
     const enteredArea = state.widthM * state.lengthM;
+    const gridArea = total * tileArea;
     const paintedArea = painted * tileArea;
     const gridWidthM = state.cols * TILE_M;
     const gridLengthM = state.rows * TILE_M;
@@ -1119,9 +1172,9 @@
 
     const pricePerSqm = config.product.pricePerSqm;
     const hasPrice = typeof pricePerSqm === 'number' && Number.isFinite(pricePerSqm) && pricePerSqm > 0;
-    const billableArea = painted > 0 ? paintedArea : total * tileArea;
+    const billableArea = gridArea;
     const estimatedValue = hasPrice ? billableArea * pricePerSqm : null;
-    const estimatedValueLabel = hasPrice ? fmtCurrency(estimatedValue) : 'Sob consulta [AJUSTAR]';
+    const estimatedValueLabel = hasPrice ? fmtCurrency(estimatedValue) : 'Valor sob consulta';
 
     return {
       widthM: state.widthM,
@@ -1132,6 +1185,7 @@
       painted,
       empty: total - painted,
       enteredArea,
+      gridArea,
       paintedArea,
       gridWidthM,
       gridLengthM,
@@ -1151,14 +1205,15 @@
   function updateUI() {
     const stats = getStats();
 
-    dom.dimsReadout.textContent = `${fmtNum(stats.widthM)} × ${fmtNum(stats.lengthM)} m · ${fmtNum(stats.enteredArea)} m²`;
+    dom.dimsReadout.textContent = `${fmtNum(stats.widthM)} × ${fmtNum(stats.lengthM)} m`;
     dom.gridDims.textContent = `${stats.cols} col. × ${stats.rows} lin. (${stats.total} pos.)`;
 
     dom.kpiPainted.textContent = String(stats.painted);
     dom.kpiRamps.textContent = stats.cornerCount > 0 ? `${stats.rampCount} + ${stats.cornerCount}` : String(stats.rampCount);
     dom.kpiRampsLbl.textContent = stats.cornerCount > 0 ? 'Rampas + Cantos' : 'Rampas (33 cm)';
-    dom.kpiArea.textContent = `${fmtNum(stats.enteredArea)} m²`;
-    dom.kpiPrice.textContent = stats.hasPrice ? stats.estimatedValueLabel : '[AJUSTAR]';
+    dom.kpiArea.textContent = `${fmtNum(stats.gridArea)} m²`;
+    dom.kpiPrice.textContent = stats.hasPrice ? stats.estimatedValueLabel : 'Valor sob consulta';
+    dom.kpiPrice.classList.toggle('bp-kpi-val-text', !stats.hasPrice);
 
     if (stats.rampMode === 'none') {
       dom.rampSummary.textContent = 'Nenhuma rampa selecionada.';
@@ -1215,13 +1270,20 @@
     }
 
     const notes = [];
-    notes.push(
-      stats.painted > 0
-        ? `Área das peças pintadas · ${fmtNum(stats.paintedArea)} m²`
-        : 'Nenhuma peça pintada ainda.'
-    );
-    if (stats.isRounded) notes.push('Grade arredondada para cima em múltiplos de 33 cm.');
+    if (stats.empty > 0) {
+      notes.push(
+        `Atenção: faltam ${stats.empty} peça(s) sem cor para completar a grade de ${stats.total} posições.`
+      );
+    } else {
+      notes.push(`Grade completa (${stats.painted} placas de ${TILE_CM}×${TILE_CM} cm).`);
+    }
+    if (stats.isRounded) {
+      notes.push(
+        `Medidas ajustadas em múltiplos de 33 cm (${fmtNum(stats.gridWidthM)} × ${fmtNum(stats.gridLengthM)} m).`
+      );
+    }
     dom.breakdownNote.textContent = notes.join(' · ');
+    dom.breakdownNote.classList.toggle('bp-warning-note', stats.empty > 0);
 
     const waUrl = buildWhatsAppUrl(stats);
     dom.btnWaBottom.href = waUrl;
@@ -1315,6 +1377,7 @@
     }
     if (state.pointerMode === 'paint' || state.pointerMode === 'erase') {
       if (state.strokeMutated) {
+        state.activePreset = null;
         pushHistory();
         setStatus(state.pointerMode === 'erase' ? 'Peças apagadas.' : 'Traço aplicado.');
       }
@@ -1391,6 +1454,7 @@
       }
     }
     if (changed) {
+      state.activePreset = null;
       pushHistory();
       updateUI();
       renderCanvas();
@@ -1428,6 +1492,7 @@
   dom.btnClear.addEventListener('click', () => {
     if (!state.cells.some((v) => v !== 0)) { setStatus('A grade já está vazia.'); return; }
     state.cells.fill(0);
+    state.activePreset = null;
     state.selection.clear();
     pushHistory();
     updateUI();
@@ -1442,14 +1507,14 @@
     if (state.selection.size === 0) return;
     let changed = false;
     for (const idx of state.selection) if (state.cells[idx] !== state.activeColor) { state.cells[idx] = state.activeColor; changed = true; }
-    if (changed) { pushHistory(); updateUI(); renderCanvas(); setStatus(`${state.selection.size} peça(s) pintada(s).`); }
+    if (changed) { state.activePreset = null; pushHistory(); updateUI(); renderCanvas(); setStatus(`${state.selection.size} peça(s) pintada(s).`); }
   });
 
   dom.btnEraseSel.addEventListener('click', () => {
     if (state.selection.size === 0) return;
     let changed = false;
     for (const idx of state.selection) if (state.cells[idx] !== 0) { state.cells[idx] = 0; changed = true; }
-    if (changed) { pushHistory(); updateUI(); renderCanvas(); setStatus(`${state.selection.size} peça(s) apagada(s).`); }
+    if (changed) { state.activePreset = null; pushHistory(); updateUI(); renderCanvas(); setStatus(`${state.selection.size} peça(s) apagada(s).`); }
   });
 
   dom.btnClearSel.addEventListener('click', () => { state.selection.clear(); state.anchorCell = null; updateUI(); renderCanvas(); setStatus('Seleção solta.'); });
@@ -1560,7 +1625,7 @@
     octx.fillStyle = '#f4f6f8';
     octx.font = '800 22px Outfit, Inter, system-ui, sans-serif';
     octx.fillText(
-      `Medidas: ${fmtNum(stats.widthM)} × ${fmtNum(stats.lengthM)} m (${fmtNum(stats.enteredArea)} m²)   |   ${stats.painted} placas pintadas`,
+      `Medidas: ${fmtNum(stats.widthM)} × ${fmtNum(stats.lengthM)} m   |   Área total: ${fmtNum(stats.gridArea)} m²   |   ${stats.painted} placas`,
       48,
       sumY
     );
@@ -1651,7 +1716,7 @@
     const colW = contentW / 4;
     [
       { label: 'MEDIDAS INFORMADAS', value: `${fmtNum(stats.widthM)} x ${fmtNum(stats.lengthM)} m` },
-      { label: 'ÁREA INFORMADA', value: `${fmtNum(stats.enteredArea)} m²` },
+      { label: 'ÁREA TOTAL', value: `${fmtNum(stats.gridArea)} m²` },
       { label: 'GRADE 33x33 CM', value: `${stats.cols} col. x ${stats.rows} lin.` },
       { label: 'RAMPAS / CANTOS', value: stats.rampCount > 0 ? `${stats.rampCount}${stats.cornerCount ? ' + 4c' : ''}` : 'Sem rampas' },
     ].forEach((s, i) => {
@@ -1660,7 +1725,7 @@
     });
     if (stats.isRounded) {
       drawText(
-        `Obs.: Grade arredondada para cima em múltiplos de 33 cm (${fmtNum(stats.gridWidthM)} x ${fmtNum(stats.gridLengthM)} m).`,
+        `Obs.: Grade ajustada em múltiplos de 33 cm (${fmtNum(stats.gridWidthM)} x ${fmtNum(stats.gridLengthM)} m).`,
         margin + 12,
         stripY + 56,
         8,
@@ -1702,7 +1767,7 @@
     const breakY = diagBoxY + diagBoxH + 22;
     drawText('Placas por cor e acabamento', margin, breakY, 13, 'F2', '#0f1216');
     drawText(
-      `${stats.painted} placas pintadas  |  ${fmtNum(stats.paintedArea)} m²  |  Valor estimado: ${stats.estimatedValueLabel}`,
+      `${stats.painted} placas${stats.empty > 0 ? ` (${stats.empty} sem cor)` : ''}  |  Valor: ${stats.estimatedValueLabel}`,
       margin,
       breakY + 16,
       9,

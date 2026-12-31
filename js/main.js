@@ -46,7 +46,7 @@
     productPriceValue.textContent =
       typeof p === 'number' && Number.isFinite(p) && p > 0
         ? p.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + ' / m²'
-        : '[AJUSTAR]';
+        : 'Consulte o valor no WhatsApp';
   }
 
   if (productColorList) {
@@ -80,7 +80,6 @@
   const lbTitle = document.getElementById('lightbox-title');
   const lbCategory = document.getElementById('lightbox-category');
   const lbCaption = document.getElementById('lightbox-caption');
-  const lbWhatsapp = document.getElementById('lightbox-whatsapp');
   const lbPrev = document.getElementById('lightbox-prev');
   const lbNext = document.getElementById('lightbox-next');
 
@@ -108,6 +107,7 @@
           aria-label="Ampliar foto: ${item.title}"
         >
           <img src="${item.src}" alt="${item.title} — ${item.caption}" loading="lazy" />
+          <span class="portfolio-watermark" aria-hidden="true">BellaPlast</span>
           <span class="portfolio-zoom-hint" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
           </span>
@@ -258,6 +258,23 @@
       { threshold: 0.08, rootMargin: '0px 0px -30px 0px' }
     );
     revealItems.forEach((el) => io.observe(el));
+  }
+
+  // =========================================================================
+  // 7. Ocultar botão flutuante de WhatsApp enquanto o Simulador estiver na tela
+  // =========================================================================
+  const floatBtn = document.getElementById('whatsapp-float');
+  const simSection = document.getElementById('simulador');
+  if (floatBtn && simSection && 'IntersectionObserver' in window) {
+    const simObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          floatBtn.classList.toggle('is-hidden', entry.isIntersecting);
+        }
+      },
+      { threshold: 0.08 }
+    );
+    simObserver.observe(simSection);
   }
 
   // Ano dinâmico no rodapé

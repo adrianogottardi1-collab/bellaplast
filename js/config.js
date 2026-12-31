@@ -38,7 +38,7 @@ window.BELLAPLAST_CONFIG = {
      * PREÇO POR M²:
      * Defina um número (ex.: 89.90) para exibir o valor em R$ e calcular o
      * orçamento estimado automaticamente no simulador e no WhatsApp.
-     * Enquanto permanecer null, o site exibe "[AJUSTAR]" de forma clara.
+     * Enquanto permanecer null, o site exibe "Consulte o valor no WhatsApp" / "Valor sob consulta".
      */
     pricePerSqm: null,
     colors: [
@@ -66,8 +66,8 @@ window.BELLAPLAST_CONFIG = {
       src: 'assets/images/02-verde-cinza-detalhe.jpg',
       title: 'Detalhe 3D Verde & Cinza',
       caption: 'Textura 3D drenante com encaixe firme e escoamento imediato de água.',
-      category: 'Residencial',
-      tags: ['Residencial'],
+      category: 'Automotivo',
+      tags: ['Automotivo'],
     },
     {
       id: '03-academia-verde-preto',
@@ -122,8 +122,8 @@ window.BELLAPLAST_CONFIG = {
       src: 'assets/images/09-placa-preta-produto.jpg',
       title: 'Placa Modular 33×33×1,4 cm',
       caption: 'Estrutura vazada em 3D com travas macho e fêmea de encaixe rápido.',
-      category: 'Automotivo',
-      tags: ['Automotivo', 'Residencial'],
+      category: 'Produto',
+      tags: ['Produto'],
     },
   ],
 

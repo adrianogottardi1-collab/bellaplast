@@ -2576,3 +2576,131 @@ a {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* ==========================================================================
+   Rodada Final: Logo legível, WhatsApp compacto, Fotos Outros Produtos e Marca D'água
+   ========================================================================== */
+.brand-emblem {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #0d1015;
+  border: 1px solid var(--border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.brand-name {
+  font-size: 1.38rem;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+}
+
+.brand-name-accent {
+  color: var(--green);
+}
+
+.brand-sub {
+  font-size: 0.74rem;
+  letter-spacing: 0.1em;
+}
+
+.price-value-consult {
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+
+/* Botão flutuante redondo compacto (somente ícone) e ocultável no simulador */
+.whatsapp-float {
+  right: 14px;
+  bottom: 14px;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  justify-content: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  transition: transform 180ms ease, opacity 180ms ease, background-color 160ms ease;
+}
+
+.whatsapp-float.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(14px) scale(0.92);
+}
+
+@media (min-width: 900px) {
+  .whatsapp-float {
+    width: 52px;
+    height: 52px;
+    right: 20px;
+    bottom: 20px;
+  }
+}
+
+/* Outros Produtos com foto real no padrão visual do Portfólio */
+.other-product-card {
+  padding: 0;
+  overflow: hidden;
+  gap: 0;
+}
+
+.other-product-media {
+  position: relative;
+  background: #0d0f13;
+  overflow: hidden;
+}
+
+.other-product-media img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  transition: transform 280ms ease;
+}
+
+.other-product-card:hover .other-product-media img {
+  transform: scale(1.03);
+}
+
+.other-product-body {
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+
+.other-product-body h3 {
+  margin: 0;
+}
+
+/* Marca d'água discreta no canto inferior esquerdo do Portfólio (sem cobrir o piso) */
+.portfolio-watermark {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(9, 10, 12, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(244, 246, 248, 0.82);
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+}
+
+/* Aviso claro no simulador quando faltam peças pintadas */
+.bp-warning-note {
+  color: #f4c41c;
+  font-weight: 600;
+}
+
+/* KPI "Valor sob consulta" proporcional sem estourar o card */
+.bp-kpi-val-text {
+  font-size: 1.05rem;
+  line-height: 1.25;
+}
